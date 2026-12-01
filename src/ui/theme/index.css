@@ -1,0 +1,10 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/*
+ * Theme entry point. Iris owns the tokens (docs/specs/ui/), Remy wires them here.
+ * Add design tokens as CSS variables and map them with @theme inline { ... }.
+ * shadcn-style components expect variables such as --background, --foreground,
+ * --primary, --border, --ring, --radius. Define them here when the tokens exist.
+ */
+@custom-variant dark (&:is(.dark *));
