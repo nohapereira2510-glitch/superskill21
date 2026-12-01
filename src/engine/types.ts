@@ -169,16 +169,25 @@ export interface ShuffleInfo {
  */
 export interface Shoe {
   readonly source: ShoeSource;
-  /** Deal the next card. Throws ShoeExhaustedError only if truly empty (see ADR 0006). */
+  /** Deal the next card. Callers check remaining() first; if it is 0 the engine shuffles mid-round (ADR 0006). */
   draw(): Card;
   /** Cards left to deal. */
   remaining(): number;
   /** Cards in a full shoe (decks * 52). */
   total(): number;
-  /** remaining() < (1 - penetration) * total(). Checked by the engine between rounds. */
+  /**
+   * Cut card reached: (total() - remaining()) >= Math.round(penetration * total())
+   * (rules.md section 2, step 0; 6 decks at 0.75 = 234 cards dealt). Checked by the engine between rounds.
+   */
   needsShuffle(): boolean;
-  /** Put every card back and reshuffle. Synchronous for both implementations. */
-  shuffle(): ShuffleInfo;
+  /**
+   * Rebuild and reshuffle the shoe. Synchronous for both implementations.
+   * - Between rounds: called with no argument; every card goes back.
+   * - Mid-round exhaustion (rules.md, EC-37): the engine passes every card still on the
+   *   table (including the face-down hole card) as `keepOut`; those cards are left out of
+   *   the new shoe, so only the discards are reshuffled. ApiShoe does this locally.
+   */
+  shuffle(keepOut?: readonly Card[]): ShuffleInfo;
 }
 
 /** Returned by the async ApiShoe factory. Falls back to LocalShoe if the API is unreachable. */
@@ -317,8 +326,20 @@ export type HandDoneReason =
  * an interface change (ADR + notify Remy and Quinn).
  */
 export type GameEvent =
-  /** Emitted before roundStarted when the shoe hit the cut card. Counters reset here. */
-  | { readonly type: "shuffle"; readonly source: ShoeSource; readonly cards: number }
+  /**
+   * The shoe was reshuffled. Between rounds it comes before roundStarted and counters reset
+   * to the initial running count. Mid-round (midRound true, EC-37) counters reset and then
+   * add the tags of `seenOnTable`: the FACE-UP cards on the table (never the hole card).
+   */
+  | {
+      readonly type: "shuffle";
+      readonly source: ShoeSource;
+      /** Cards in the new shoe after the shuffle. */
+      readonly cards: number;
+      readonly midRound: boolean;
+      /** Empty between rounds. */
+      readonly seenOnTable: readonly Card[];
+    }
   /** The ApiShoe could not reach the API and dealt from a local shuffle instead. */
   | { readonly type: "shoeFallback"; readonly reason: string }
   | { readonly type: "roundStarted"; readonly roundId: number; readonly bet: number }
@@ -388,6 +409,22 @@ export interface RoundResult {
 
 export type CountSystemId = "hi-lo";
 
+/** How the raw true count becomes the integer TC used for indices, bet ramps and EV buckets (counting.md section 3). */
+export type TcRounding = "trunc" | "floor";
+/** How decks remaining are estimated: exact (sim default) or to the nearest half deck, ties up, min 0.5. */
+export type DecksEstimate = "exact" | "halfDeck";
+
+export interface CountOptions {
+  readonly tcRounding: TcRounding;
+  readonly decksEstimate: DecksEstimate;
+}
+
+/** Lou's defaults: truncate toward zero, exact decks. */
+export const DEFAULT_COUNT_OPTIONS: CountOptions = Object.freeze({
+  tcRounding: "trunc",
+  decksEstimate: "exact",
+});
+
 /**
  * Counting is an observer of GameEvents (cardDealt, holeCardRevealed, shuffle),
  * not part of the engine. Lives in src/strategies/counting/.
@@ -403,9 +440,11 @@ export interface CountSystem {
 export interface CountState {
   readonly system: CountSystemId;
   readonly runningCount: number;
-  /** runningCount / decksRemaining, unrounded. Strategies apply their own flooring. */
+  /** runningCount / decksRemaining, unrounded. */
+  readonly rawTrueCount: number;
+  /** rawTrueCount rounded with CountOptions.tcRounding. Use THIS for index plays, bet ramps and buckets. */
   readonly trueCount: number;
-  /** Exact decks remaining (shoe.remaining / 52). */
+  /** Per CountOptions.decksEstimate. The face-down hole card counts as still in the shoe. Min 0.5. */
   readonly decksRemaining: number;
 }
 
@@ -454,6 +493,7 @@ export interface Strategy {
 }
 
 export interface BetContext {
+  /** Current bankroll. In the simulator this can go negative (virtual credit, metrics.md section 4). */
   readonly bankroll: number;
   readonly rules: RuleSet;
   readonly count: CountState;
@@ -488,50 +528,80 @@ export interface BetStrategy {
  * because functions cannot cross the worker boundary.
  */
 export interface SimConfig {
-  /** 32-bit unsigned seed. Same seed + same config = identical result. */
+  /** 32-bit unsigned seed. Same seed + config + engineVersion = identical result. */
   readonly seed: number;
   /**
-   * Number of ROUNDS to play. A round is one initial bet; after splits it can
-   * contain several hands. Statistics are per round unless labelled per hand.
+   * Number of ROUNDS to play (default 100_000). A round is one initial bet; after splits
+   * it can contain several hands. The UI says "hands" for rounds (Priya's convention);
+   * per-hand-played figures are labelled separately.
    */
   readonly rounds: number;
   readonly rules: RuleSet;
   readonly strategyId: StrategyId;
   readonly betStrategyId: BetStrategyId;
   readonly countSystem: CountSystemId;
-  /** Starting bankroll in units, or null for unlimited (no ruin). */
-  readonly bankroll: number | null;
-  /** Max points in SimResult.bankrollSeries (downsampled). Default 1000. */
+  readonly countOptions: CountOptions;
+  /**
+   * Starting bankroll B0 in units (POC default 1,000). The run never stops at ruin: the
+   * bankroll may go negative so EV stays unbiased; `ruinRound` records where a real
+   * bankroll would have ended. Bets are clamped to table limits only, not to the bankroll.
+   */
+  readonly startingBankroll: number;
+  /** Max points in the bankroll curve (min/max downsampled). Default 1000. */
   readonly seriesPoints?: number;
 }
 
 export interface SimProgress {
   readonly roundsDone: number;
   readonly roundsTotal: number;
-  readonly evSoFar: number;
-  readonly seSoFar: number;
+  /** Running evPer100 point estimate and its SE, for the live readout. */
+  readonly evPer100SoFar: number;
+  readonly seEvPer100SoFar: number;
 }
 
-export type SimStopReason = "completed" | "bankrupt" | "cancelled";
+/** Ruin never stops a run (metrics.md section 4), so there are only two reasons. */
+export type SimStopReason = "completed" | "cancelled";
 
-/** Per-hand outcome rates (split hands counted separately). Fractions in [0, 1]. */
+/** A point estimate that never travels without its uncertainty (metrics.md section 2.1). */
+export interface Estimate {
+  readonly value: number;
+  readonly se: number;
+  /** value +/- 1.96 se */
+  readonly ci95: readonly [number, number];
+}
+
+/**
+ * Per HAND PLAYED (split hands counted separately). win + loss + push + surrender = 1.
+ * Insurance is not part of a hand outcome. Fractions in [0, 1].
+ */
 export interface HandRates {
-  readonly hands: number;
+  readonly handsPlayed: number;
+  readonly win: number;
+  /** Excludes surrender; includes busts and losses to a dealer natural. */
+  readonly loss: number;
+  readonly push: number;
+  readonly surrender: number;
+  /** Subset counters (not exclusive). */
+  readonly playerBust: number;
+  readonly double: number;
+}
+
+/** Per ROUND. Fractions in [0, 1]. */
+export interface RoundRates {
+  readonly rounds: number;
+  /** Player natural on the initial two cards (never after a split). */
+  readonly blackjack: number;
+  readonly dealerBlackjack: number;
+  /** Dealer drew out their hand (some live player hand, no naturals). */
+  readonly dealerPlayed: number;
+  /** CONDITIONAL on dealerPlayed (about 31%, not the unconditional 28%). */
+  readonly dealerBust: number;
   readonly win: number;
   readonly loss: number;
   readonly push: number;
-  readonly blackjack: number;
-  readonly bust: number;
-  readonly surrender: number;
-}
-
-export interface TrueCountBucket {
-  /** True count floored toward zero, clamped to [-10, +10]. Measured before the deal. */
-  readonly trueCount: number;
-  readonly rounds: number;
-  /** Mean net per round in units of the initial bet, in this bucket. */
-  readonly ev: number;
-  readonly se: number;
+  readonly split: number;
+  readonly insuranceTaken: number;
+  readonly insuranceWon: number;
 }
 
 export interface BankrollPoint {
@@ -539,31 +609,68 @@ export interface BankrollPoint {
   readonly bankroll: number;
 }
 
+export interface BankrollStats {
+  readonly start: number;
+  readonly final: number;
+  readonly min: number;
+  /** Peak-to-trough, the starting bankroll counts as a peak. */
+  readonly maxDrawdown: number;
+  readonly maxDrawdownStart: number;
+  readonly maxDrawdownEnd: number;
+  /** Largest initial bet placed (Martingale takeaway). */
+  readonly maxBet: number;
+  /** First round after which the bankroll could not cover the next bet, or null. One outcome, NOT a risk of ruin. */
+  readonly ruinRound: number | null;
+  /** <= seriesPoints points, min/max downsampled so drawdowns are not hidden; includes first and last. */
+  readonly curve: readonly BankrollPoint[];
+}
+
+/** EV by true count at bet time (before the deal), bucketed with CountOptions.tcRounding, clamped to [-5, +6]. */
+export interface TrueCountBucket {
+  /** -5 means "-5 or less", +6 means "+6 or more". */
+  readonly trueCount: number;
+  readonly rounds: number;
+  /** rounds / total rounds */
+  readonly freq: number;
+  readonly evPerUnitBet: Estimate;
+  readonly evPer100: Estimate;
+}
+
+/**
+ * Field names follow docs/specs/math/metrics.md. All money in units of the base bet.
+ * Derived display values (sdPer100, risk of ruin) are computed by UI helpers from these.
+ */
 export interface SimResult {
   readonly config: SimConfig;
   readonly engineVersion: string;
   readonly stopReason: SimStopReason;
-  readonly roundsPlayed: number;
+  /** Rounds actually played (less than config.rounds when cancelled; the result is then Partial). */
+  readonly rounds: number;
+  readonly handsPlayed: number;
   readonly durationMs: number;
+  readonly handsPerSecond: number;
+
+  readonly netUnits: number;
+  /** Sum of initial bets. */
+  readonly totalInitialBet: number;
+  /** Sum of everything wagered, incl. doubles, splits and insurance. */
   readonly totalWagered: number;
-  readonly net: number;
-  /** Mean net per round, in units of the base bet. Multiply by 100 for "units per 100 rounds". */
-  readonly evPerRound: number;
-  /** net / totalWagered. The fair way to compare betting systems. */
-  readonly evPerUnitWagered: number;
-  /** Standard deviation of net per round (Welford). */
-  readonly sdPerRound: number;
-  /** Standard error of evPerRound = sd / sqrt(rounds). */
-  readonly sePerRound: number;
-  /** 95% confidence interval for evPerRound: [mean - 1.96 se, mean + 1.96 se]. */
-  readonly ci95: readonly [number, number];
+
+  /** Mean net per round, units. */
+  readonly evPerHand: Estimate;
+  /** 100 x evPerHand. The headline readout. */
+  readonly evPer100: Estimate;
+  /** netUnits / totalInitialBet (delta-method SE). Headline for comparing betting systems. */
+  readonly evPerUnitBet: Estimate;
+  /** netUnits / totalWagered (delta-method SE). Secondary; label "incl. doubles and splits". */
+  readonly evPerUnitWagered: Estimate;
+  /** SD of net per round (Welford). */
+  readonly sdPerHand: number;
+
   readonly handRates: HandRates;
-  /** Starting bankroll (or 0 when unlimited, so the series shows cumulative net). */
-  readonly startBankroll: number;
-  readonly finalBankroll: number;
-  /** Downsampled to at most config.seriesPoints points, always including first and last. */
-  readonly bankrollSeries: readonly BankrollPoint[];
-  /** Ascending by trueCount. Empty when the bucket data is not meaningful. */
+  readonly roundRates: RoundRates;
+  readonly bankroll: BankrollStats;
+  /** Ascending by trueCount. Empty for strategies that do not count. */
   readonly evByTrueCount: readonly TrueCountBucket[];
 }
 
@@ -628,7 +735,7 @@ export type CreateApiShoeFn = (
   options?: { readonly timeoutMs?: number; readonly fetchFn?: typeof fetch },
 ) => Promise<ShoeInit>;
 /** src/strategies/counting/counter.ts */
-export type CreateCounterFn = (system: CountSystem, rules: RuleSet) => Counter;
+export type CreateCounterFn = (system: CountSystem, rules: RuleSet, options?: CountOptions) => Counter;
 /** src/engine/bet.ts: clamp a policy's bet to table limits and bankroll. */
 export type ClampBetFn = (bet: number, rules: RuleSet, bankroll: number) => number;
 

@@ -4,9 +4,9 @@ Owner: Atlas · Date: 2026-12-01 · Status: accepted for the first draft
 Contract (source of truth for types): [`src/engine/types.ts`](../../../src/engine/types.ts) · Layout: [folder-layout.md](folder-layout.md) · Decisions: [adr/](adr/)
 
 > Inputs read: `CLAUDE.md`, `knowledge/shared/`, `knowledge/atlas-architect/` (no user knowledge yet),
-> `docs/deck-of-cards-api.md`, `docs/blackjack-plan.md`. `docs/specs/{product,rules,math,ux}/` did not
-> exist when this was written, so rules semantics follow the blackjack-rules skill and stats follow the
-> expected-value-and-variance skill. **ASSUMPTION:** Lou's and Priya's specs will refine semantics, not shape.
+> `docs/deck-of-cards-api.md`, `docs/blackjack-plan.md`, and the wave-1 specs that landed while this was written:
+> `product/poc-brief.md`, `rules/rules.md`, `rules/counting.md`, `rules/edge-cases.md`, `math/metrics.md`,
+> `ux/states.md`. The contract follows Lou on rules semantics and Priya on metric names.
 
 ## 1. The picture
 
@@ -79,7 +79,7 @@ All signatures are declared as function types at the bottom of `types.ts`, so im
 | `mulberry32` | `src/engine/rng.ts` | `(seed: number) => Rand` |
 | `createLocalShoe` | `src/engine/shoe/local-shoe.ts` | `(rules: RuleSet, rand: Rand) => Shoe` |
 | `createApiShoe` | `src/engine/shoe/api-shoe.ts` | `(rules, fallbackRand, options?: { timeoutMs?, fetchFn? }) => Promise<ShoeInit>` |
-| `createCounter` | `src/strategies/counting/counter.ts` | `(system: CountSystem, rules: RuleSet) => Counter` |
+| `createCounter` | `src/strategies/counting/counter.ts` | `(system: CountSystem, rules: RuleSet, options?: CountOptions) => Counter` |
 | `runSimulation` | `src/sim/run-simulation.ts` | `(config: SimConfig, options?: { onProgress?, signal?, chunkSize? }) => Promise<SimResult>` |
 
 Each module exposes a barrel (`src/engine/index.ts`, `src/strategies/index.ts`, `src/sim/index.ts`) that
@@ -104,11 +104,12 @@ double or split is affordable.
   and settlement run inside one `dispatch` and surface only as events. So a single `act({action:"stand"})` on the last
   hand returns `holeCardRevealed, cardDealt(dealer)…, dealerDone, handSettled…, roundSettled` in one batch.
 - An invalid command returns `{ ok: false, error }`, the state is unchanged and no events are emitted. Never throws
-  for user errors. It throws only for programming bugs (e.g. a shoe that is empty mid-round, see ADR 0006).
+  for user errors. It throws only for programming bugs. A shoe that runs dry mid-round reshuffles the discards only, with a `shuffle` event marked `midRound` (ADR 0006, EC-37).
 - `legalActions` is computed in one place and stored in `state.legalActions`. The UI enables buttons from it;
   strategies receive it as `Decision.legal`.
-- Shuffle check: on `deal`, if `shoe.needsShuffle()` the engine calls `shoe.shuffle()` and emits `shuffle`
-  (and `shoeFallback` if `ShuffleInfo.fallbackReason` is set) **before** `roundStarted`. Never mid-round.
+- Shuffle check: on `deal`, if `shoe.needsShuffle()` (cards dealt ≥ `round(penetration × total)`, rules.md step 0)
+  the engine calls `shoe.shuffle()` and emits `shuffle` (and `shoeFallback` if `ShuffleInfo.fallbackReason` is set)
+  **before** `roundStarted`. The only mid-round shuffle is exhaustion (EC-37).
 - Insurance stake is fixed at half the initial bet. Even money is "take insurance while holding a blackjack".
 
 ## 4. Engine to UI event flow
@@ -129,7 +130,9 @@ UI click ──► useGame.dispatch(cmd) ──► game.dispatch(cmd) ──► 
   (skips remaining animations) and renders the new state. Commands are never blocked by animations.
 - **Hiding the hole card:** `holeCardDealt` carries no card. `dealer.holeRevealed` gates rendering of `dealer.cards[1]`.
 - **Counting is an observer**, not engine logic: `Counter.observe(event, shoeRemaining)` tags `cardDealt` and
-  `holeCardRevealed`, resets on `shuffle`. The same counter code feeds the play-mode HUD and the simulator.
+  `holeCardRevealed`, resets on `shuffle` (mid-round: then adds the tags of `seenOnTable`). `CountOptions`
+  (`tcRounding` trunc|floor, `decksEstimate` exact|halfDeck) come from Lou's counting.md; `CountState.trueCount` is
+  already rounded. The same counter code feeds the play-mode HUD and the simulator.
 
 ## 5. Shoe and the Deck of Cards API (ADR 0004, ADR 0006)
 
@@ -167,7 +170,11 @@ useSimulation (UI)                         src/sim/worker.ts                    
 - Every run uses `LocalShoe` + `mulberry32(config.seed)`. **Never the API.**
 - Comparing strategies = several runs with the **same seed** (common random numbers). `useSimulation` queues them
   sequentially in one worker. Parallel workers are a later optimisation.
-- Statistics stream with Welford's algorithm; per-round results are not stored.
+- Statistics stream with Welford's algorithm plus co-moments for ratio SEs (Priya's metrics.md); per-round results
+  are not stored. Every EV field is an `Estimate { value, se, ci95 }`.
+- **Bankroll in the sim is virtual credit** (metrics.md §4): the engine runs with `bankroll: Infinity`, the runner tracks
+  `C_i` from `startingBankroll`, bets are clamped to table limits only, and `ruinRound` records where a real bankroll
+  would have ended. The run never stops at ruin.
 - Performance: the contract uses immutable `GameState`. If Kai's benchmark misses the throughput target
   (monte-carlo-simulation skill: 1M rounds/s in Node), Kai may add an internal mutable fast path behind the same
   `step` behaviour, recorded in an ADR. The observable contract does not change.
@@ -178,7 +185,7 @@ useSimulation (UI)                         src/sim/worker.ts                    
 `state`, `dispatch`, `events`. Optional "auto-play with a strategy" calls `strategy.decide(decision)` in the UI hook
 and dispatches the result one step at a time (same as the simulator, just slow and visible).
 
-**Simulate:** UI builds a `SimConfig` (rules, seed, rounds, strategyId, betStrategyId, bankroll) → worker →
+**Simulate:** UI builds a `SimConfig` (seed, rounds, rules, strategyId, betStrategyId, countSystem, countOptions, startingBankroll) → worker →
 `SimResult` → Results screen (lazy-loaded with Recharts). Results always show EV ± 95% CI and the hands count.
 
 ## 8. Cross-cutting
