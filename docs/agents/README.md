@@ -1,8 +1,43 @@
 # Agent Roster: Blackjack Strategy Lab POC
 
-This documents the agents (roles) and skills planned for the proof of concept.
-**Nothing here is built yet.** Each file in this folder will later become one
-agent, and [skills-catalog.md](skills-catalog.md) lists every skill those agents will use.
+This documents the agents (roles) and skills for the proof of concept.
+**The agents and skills are built** as Claude Code subagents and skills:
+
+| What | Where |
+|---|---|
+| 12 agent definitions | `.claude/agents/<persona>-<role>.md` |
+| 85 skills | `.claude/skills/<skill>/SKILL.md` ([catalog](skills-catalog.md)) |
+| Your knowledge for each agent | `knowledge/<agent-name>/` (plus `knowledge/shared/` for everyone) |
+| Each agent's own learnings | `.claude/agent-memory/<agent-name>/` (created automatically) |
+| Team conventions and handoff format | `CLAUDE.md` |
+| Default session agent (Vera) | `.claude/settings.json` → `"agent": "vera-orchestrator"` |
+| Wiring check | `python3 scripts/validate-team.py` |
+
+## How to talk to the team
+
+- **Just start Claude Code in this repo.** Every session starts as **Vera**, the orchestrator. Tell her what you want, and she delegates to the right specialists and reports back.
+- **Talk to one specialist directly:** inside a session, @-mention them (for example `@agent-lou-blackjack-expert what's the play on A,7 vs 9?`), or ask Vera to put you in touch.
+- **Run a whole session as one specialist:** `claude --agent iris-ui-designer`
+- **Teach an agent:** drop files into its `knowledge/<agent-name>/` folder. It reads them before every task.
+
+## Meet the team
+
+| Agent file / name | Persona | Personality in one line |
+|---|---|---|
+| `vera-orchestrator` | **Vera**, pit boss | Calm, warm and decisive. "Here's how we'll play this hand." |
+| `sage-meta-agent` | **Sage**, coach | Reflective and systematic. Diagnoses before prescribing |
+| `morgan-product-owner` | **Morgan** | Pragmatic keeper of the cut line. "What's the smallest version that proves this?" |
+| `juno-ux-designer` | **Juno** | Empathetic storyteller, obsessed with how every tiny moment feels |
+| `lou-blackjack-expert` | **Lou** | Old-school ex-dealer, exacting about rules, unimpressed by betting systems |
+| `priya-math-analyst` | **Dr. Priya** | Skeptical, kind quant. "What's the confidence interval on that?" |
+| `atlas-architect` | **Atlas** | Calm minimalist. "Simple until proven otherwise." |
+| `iris-ui-designer` | **Iris** | Refined aesthete of frosted glass. Legibility is non-negotiable |
+| `kai-engine-developer` | **Kai** | Methodical, test-first, dry humor. Loves pure functions |
+| `remy-frontend-developer` | **Remy** | Energetic craftsperson who lives for the animation that finally feels right |
+| `quinn-qa-engineer` | **Quinn** | Friendly skeptic. "What happens if…?" |
+| `skye-netlify-expert` | **Skye** | Cool-headed at 2 a.m. Always knows the rollback before the rollout |
+
+The role files below are the design documents behind each agent.
 
 Background research: [../deck-of-cards-api.md](../deck-of-cards-api.md) ·
 [../blackjack-plan.md](../blackjack-plan.md)

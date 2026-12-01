@@ -1,8 +1,8 @@
 # Skills Catalog
 
-There are 85 skills across 12 agents. Each one will later become a reusable skill
-file. **Shared skills are written once** and attached to every agent that uses them.
-Full descriptions are in each agent's file; this page is the build checklist.
+There are 85 skills across 12 agents. **All are built** at `.claude/skills/<skill>/SKILL.md`, and each agent
+preloads its skills through the `skills:` list in its `.claude/agents/` file. **Shared skills are written once**
+and attached to every agent that uses them. Run `python3 scripts/validate-team.py` after any change.
 
 ## Shared skills (10 skills, used by 2–3 agents each)
 
