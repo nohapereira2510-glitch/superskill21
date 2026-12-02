@@ -9,7 +9,7 @@
 import { scoreHand } from "@/engine";
 import type { CountState, GameEvent, GameState, HandOutcome } from "@/engine/types";
 import { cardAlt, upcardWord } from "@/ui/lib/cards";
-import { formatSignedUnits, formatUnits } from "@/ui/lib/format";
+import { formatSignedUnitCount, formatSignedUnits, formatUnitCount, unitWord } from "@/ui/lib/format";
 import { queueMs } from "@/ui/theme/motion";
 
 export interface ShownOutcome {
@@ -177,11 +177,11 @@ export function applyEvent(d: Display, item: QueueItem, state: GameState, fx: Si
     case "handSettled": {
       const o = { outcome: e.outcome, net: e.net };
       const prefix = state.hands.length > 1 ? `Hand ${e.handIndex + 1}: ` : "";
-      fx.announce.push(`${prefix}${outcomeLabel(o)} units.`);
+      fx.announce.push(`${prefix}${outcomeLabel(o)} ${unitWord(o.net)}.`);
       return { ...next, activeHand: -1, outcomes: { ...d.outcomes, [e.handIndex]: o } };
     }
     case "roundSettled": {
-      fx.announce.push(`Round: ${formatSignedUnits(e.result.net)} units. Bankroll ${formatUnits(state.bankroll)} units.`);
+      fx.announce.push(`Round: ${formatSignedUnitCount(e.result.net)}. Bankroll ${formatUnitCount(state.bankroll)}.`);
       return {
         ...next,
         roundNet: e.result.net,

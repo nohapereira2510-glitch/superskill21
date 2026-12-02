@@ -1,5 +1,5 @@
 # 0001. Results: total wagered, net units and Martingale "cap hits" are not shown (US-008)
-Severity: minor   ·   Owner: Remy (UI); Kai (cap hits not plumbed into SimResult)   ·   Status: open
+Severity: minor   ·   Owner: Remy (UI); Kai (cap hits not plumbed into SimResult)   ·   Status: fixed (Remy, 2026-12-02, uncommitted)
 Environment: local `vite preview` :4173, commit 7b36ee8, Chromium (Playwright), 1440×900, seeds random
 Steps to reproduce:
 1. Simulate: run 100,000 hands of Basic strategy + Flat betting.

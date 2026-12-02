@@ -675,6 +675,8 @@ export interface SimResult {
   readonly bankroll: BankrollStats;
   /** Ascending by trueCount. Empty for strategies that do not count. */
   readonly evByTrueCount: readonly TrueCountBucket[];
+  /** Times a capped progression (Martingale) wanted a bet above its cap. Present only for policies that track it. */
+  readonly capHits?: number;
 }
 
 /* ------------------------------------------------------------------------- */

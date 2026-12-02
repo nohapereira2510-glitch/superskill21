@@ -1,5 +1,5 @@
 # 0002. Results: "Perfect basic strategy gains about X units" when a short run happens to be positive
-Severity: minor   ·   Owner: Remy (src/ui/lib/takeaway.ts); Juno to confirm the wording   ·   Status: open
+Severity: minor   ·   Owner: Remy (src/ui/lib/takeaway.ts); Juno to confirm the wording   ·   Status: fixed (Remy, 2026-12-02, uncommitted)
 Environment: local `vite preview` :4173, commit 7b36ee8, Chromium, 1440×900, seed 1528960292 (100,000 hands, Basic + Flat, default rules)
 Steps to reproduce:
 1. Simulate: Basic strategy, Flat betting, 100,000 hands, seed 1528960292.

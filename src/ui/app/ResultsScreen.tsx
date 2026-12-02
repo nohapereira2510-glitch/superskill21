@@ -14,7 +14,7 @@ import { Glass } from "@/ui/components/ui/glass";
 import { SegmentedControl } from "@/ui/components/ui/segmented-control";
 import { useLab, type SessionRun } from "@/ui/hooks/useLab";
 import { copy } from "@/ui/lib/copy";
-import { formatHands, formatNumber, formatRate, formatSigned } from "@/ui/lib/format";
+import { formatHands, formatNumber, formatRate, formatSigned, unitWord } from "@/ui/lib/format";
 import { rulesSummary, sameRules } from "@/ui/lib/rules";
 import {
   bettingTakeaway,
@@ -135,6 +135,31 @@ export function ResultsScreen() {
         <StatTile label="Loss rate" value={r.handRates.loss} format={(v) => formatRate(v)} sub="of hands played, incl. busts" countDelay={null} />
         <StatTile label="Push rate" value={r.handRates.push} format={(v) => formatRate(v)} sub="of hands played" countDelay={null} />
         <StatTile label="Blackjack rate" value={r.roundRates.blackjack} format={(v) => formatRate(v, 2)} sub="of rounds" countDelay={null} />
+        <StatTile
+          label="Total wagered"
+          value={r.totalWagered}
+          format={(v) => `${formatNumber(v, 1)} ${unitWord(v)}`}
+          sub={`${formatNumber(r.totalInitialBet, 1)} in initial bets`}
+          info="Everything put on the table, including doubles, splits and insurance."
+          countDelay={null}
+        />
+        <StatTile
+          label="Net result"
+          value={r.netUnits}
+          format={(v) => `${formatSigned(v, 1)} ${unitWord(v)}`}
+          sub="won or lost over the whole run"
+          countDelay={null}
+        />
+        {r.capHits !== undefined && (
+          <StatTile
+            label="Cap hits"
+            value={r.capHits}
+            format={(v) => formatHands(v)}
+            sub="times the doubled bet passed the cap and reset"
+            info="Martingale doubles after every loss. When the doubled bet would pass the table maximum or your bankroll, the progression breaks and the bet goes back to the table minimum."
+            countDelay={null}
+          />
+        )}
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -258,7 +283,7 @@ function Compare({ runs }: { runs: readonly SessionRun[] }) {
         </ErrorBoundary>
       </div>
       <div className="mt-4 overflow-x-auto">
-        <table className="w-full min-w-[40rem] text-sm tabular-nums">
+        <table className="w-full min-w-[56rem] text-sm tabular-nums">
           <thead>
             <tr className="border-b border-glass-border text-xs font-medium tracking-label text-fg-muted uppercase">
               <th className="py-2 text-left font-medium">Run</th>
@@ -267,6 +292,9 @@ function Compare({ runs }: { runs: readonly SessionRun[] }) {
               <th className="py-2 text-right font-medium">Win / loss / push</th>
               <th className="py-2 text-right font-medium">Blackjack</th>
               <th className="py-2 text-right font-medium">Hands</th>
+              <th className="py-2 text-right font-medium">Wagered</th>
+              <th className="py-2 text-right font-medium">Net units</th>
+              <th className="py-2 text-right font-medium">Cap hits</th>
             </tr>
           </thead>
           <tbody>
@@ -293,6 +321,9 @@ function Compare({ runs }: { runs: readonly SessionRun[] }) {
                   </td>
                   <td className="py-2 text-right text-fg-secondary">{formatRate(r.roundRates.blackjack, 2)}</td>
                   <td className="py-2 text-right text-fg-secondary">{formatHands(r.rounds)}</td>
+                  <td className="py-2 text-right text-fg-secondary">{formatNumber(r.totalWagered, 1)}</td>
+                  <td className="py-2 text-right text-fg">{formatSigned(r.netUnits, 1)}</td>
+                  <td className="py-2 text-right text-fg-secondary">{r.capHits !== undefined ? formatHands(r.capHits) : <span aria-label="Not applicable">—</span>}</td>
                 </tr>
               );
             })}

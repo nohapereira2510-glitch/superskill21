@@ -124,7 +124,13 @@ export function strategyTemplate(r: SimResult): string | null {
   if (r.config.strategyId !== "basic" || !isFlat(r)) return null;
   const e = r.evPer100;
   const d = ev100Decimals(e);
-  const base = `Perfect basic strategy ${e.value < 0 ? "loses" : "gains"} about ${formatNumber(Math.abs(e.value), d)} units per 100 hands (95% CI ${formatSigned(e.ci95[0], d)} to ${formatSigned(e.ci95[1], d)}).`;
+  const ci = `(95% CI ${formatSigned(e.ci95[0], d)} to ${formatSigned(e.ci95[1], d)})`;
+  // "loses"/"gains" only when the whole CI is on one side of 0 (bug 0002); otherwise describe the sample.
+  const v = verdict(e);
+  const base =
+    v === "unclear"
+      ? `This run of perfect basic strategy came out at ${formatSigned(e.value, d)} units per 100 hands ${ci}, which is within noise of break-even.`
+      : `Perfect basic strategy ${v} about ${formatNumber(Math.abs(e.value), d)} units per 100 hands ${ci}.`;
   return sameRules(r.config.rules, DEFAULT_RULES) ? `${base} The published house edge for these rules is about 0.35%.` : base;
 }
 

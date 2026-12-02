@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { formatUnits } from "@/ui/lib/format";
+import { formatUnitCount } from "@/ui/lib/format";
 import { cn } from "@/ui/lib/utils";
 import { duration, spring } from "@/ui/theme/motion";
 import { Chip, chipBreakdown } from "./Chip";
@@ -19,7 +19,7 @@ export function BetCircle({ bet, locked, onRemoveTop }: BetCircleProps) {
       <button
         type="button"
         onClick={onRemoveTop}
-        aria-label={bet > 0 ? `Bet ${formatUnits(bet)} units. Remove the top chip.` : "No bet placed"}
+        aria-label={bet > 0 ? `Bet ${formatUnitCount(bet)}. Remove the top chip.` : "No bet placed"}
         aria-disabled={locked || bet === 0 || undefined}
         className="relative flex size-18 items-center justify-center rounded-full border-[1.5px] border-dashed border-glass-border md:size-22"
       >
@@ -41,7 +41,7 @@ export function BetCircle({ bet, locked, onRemoveTop }: BetCircleProps) {
           </AnimatePresence>
         </span>
       </button>
-      <span className="glass-0 inline-flex h-7 items-center rounded-full px-3 text-sm tabular-nums text-fg">Bet: {formatUnits(bet)} units</span>
+      <span className="glass-0 inline-flex h-7 items-center rounded-full px-3 text-sm tabular-nums text-fg">Bet: {formatUnitCount(bet)}</span>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "motion/react";
-import { formatUnits } from "@/ui/lib/format";
+import { formatUnitCount } from "@/ui/lib/format";
 import { duration, ease } from "@/ui/theme/motion";
 import { Button } from "./ui/button";
 import { Kbd } from "./ui/kbd";
@@ -25,7 +25,7 @@ export function InsurancePanel({ stake, evenMoney, pressed, onChoose }: Insuranc
     >
       <div className="px-1">
         <p className="text-sm font-medium text-fg">{evenMoney ? "Dealer shows an Ace. Take even money?" : "Dealer shows an Ace. Take insurance?"}</p>
-        <p className="text-xs text-fg-muted">Costs {formatUnits(stake)} units. Pays 2:1 if the dealer has blackjack.</p>
+        <p className="text-xs text-fg-muted">Costs {formatUnitCount(stake)}. Pays 2:1 if the dealer has blackjack.</p>
       </div>
       <div className="flex gap-2">
         <Button variant="action" size="md" className="flex-1" pressed={pressed === "take"} aria-keyshortcuts="I" onClick={() => onChoose(true)}>

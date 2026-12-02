@@ -55,6 +55,11 @@ export function validateSimConfig(config: SimConfig): string | null {
   return null;
 }
 
+/** Policies like Martingale expose capHits(); read it without widening the BetPolicy contract. */
+function hasCapHits(p: object): p is { capHits(): number } {
+  return typeof (p as { capHits?: unknown }).capHits === "function";
+}
+
 const nextTick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 export const runSimulation: RunSimulationFn = async (config, options = {}) => {
@@ -225,6 +230,7 @@ export const runSimulation: RunSimulationFn = async (config, options = {}) => {
     curve: curve.finish(),
   };
 
+  const capHits = hasCapHits(policy) ? policy.capHits() : undefined;
   const result: SimResult = {
     config,
     engineVersion: ENGINE_VERSION,
@@ -265,6 +271,7 @@ export const runSimulation: RunSimulationFn = async (config, options = {}) => {
     },
     bankroll: bankrollStats,
     evByTrueCount,
+    ...(capHits !== undefined ? { capHits } : {}),
   };
   return result;
 };

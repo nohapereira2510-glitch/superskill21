@@ -27,7 +27,7 @@ import { handTotalLabel } from "@/ui/hooks/presentation";
 import { ACTION_KEY, ACTION_LABEL, disabledReason } from "@/ui/lib/actionReasons";
 import { upcardWord } from "@/ui/lib/cards";
 import { copy, PRACTICE_BANKROLL } from "@/ui/lib/copy";
-import { formatSignedUnits, formatUnits } from "@/ui/lib/format";
+import { formatSignedUnitCount, formatSignedUnits, formatUnitCount } from "@/ui/lib/format";
 import type { DealSpeed } from "@/ui/theme/motion";
 import { CHIP_VALUES } from "@/ui/components/ActionDock";
 
@@ -39,7 +39,7 @@ function isTypingTarget(el: EventTarget | null): boolean {
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
 }
 
-const fmtBankroll = (v: number) => `${formatUnits(Math.round(v * 2) / 2)} units`;
+const fmtBankroll = (v: number) => formatUnitCount(Math.round(v * 2) / 2);
 
 /** Play: the glass felt table (screens/play.md). Renders engine state through the presentation display. */
 export function PlayScreen() {
@@ -124,7 +124,7 @@ export function PlayScreen() {
         return;
       }
       const next = bet + v;
-      const message = next > tableMax ? `The table maximum is ${tableMax} units.` : next > bankroll ? "That's more than your practice bankroll." : null;
+      const message = next > tableMax ? `The table maximum is ${formatUnitCount(tableMax)}.` : next > bankroll ? "That's more than your practice bankroll." : null;
       if (message) {
         setChipError({ value: v, message });
         announce(message);
@@ -337,7 +337,7 @@ export function PlayScreen() {
               className="glass-0 inline-flex h-8 items-center rounded-full px-4 text-sm font-semibold tabular-nums text-fg"
               data-testid="round-summary"
             >
-              Round: {formatSignedUnits(display.roundNet)} units
+              Round: {formatSignedUnitCount(display.roundNet)}
               {display.insuranceNet !== null && <span className="ml-2 font-normal text-fg-secondary">(insurance {formatSignedUnits(display.insuranceNet)})</span>}
             </motion.div>
           ) : (
@@ -378,7 +378,7 @@ export function PlayScreen() {
 
       {bankrollEmpty && (
         <div className="glass-0 mt-4 flex flex-col items-center gap-3 rounded-lg p-4 text-sm sm:flex-row">
-          <p className="text-fg">Your practice bankroll is at {formatUnits(bankroll)} units. Reset it to keep practising.</p>
+          <p className="text-fg">Your practice bankroll is at {formatUnitCount(bankroll)}. Reset it to keep practising.</p>
           <Button variant="glass" size="sm" onClick={() => setResetOpen(true)}>
             Reset bankroll
           </Button>

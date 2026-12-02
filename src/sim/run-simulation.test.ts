@@ -92,6 +92,15 @@ describe("runSimulation", () => {
     expect(r.rounds).toBe(20_000);
   });
 
+  it("carries Martingale cap hits into SimResult; flat betting has no capHits field", async () => {
+    const m = await runSimulation({ ...base, rounds: 100_000, betStrategyId: "martingale" });
+    expect(m.capHits).toBeGreaterThan(0);
+    expect(Number.isInteger(m.capHits)).toBe(true);
+    const f = await runSimulation({ ...base, rounds: 1_000, betStrategyId: "flat" });
+    expect(f.capHits).toBeUndefined();
+    expect("capHits" in f).toBe(false);
+  });
+
   it("EV-by-TC buckets for counting runs: ascending, clamped to [-5, +6], freqs sum to 1", async () => {
     const r = await runSimulation({ ...base, rounds: 200_000, strategyId: "hilo", betStrategyId: "hilo-spread" });
     const tcs = r.evByTrueCount.map((b) => b.trueCount);

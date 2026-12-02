@@ -51,4 +51,19 @@ export function formatSignedUnits(n: number): string {
   return (n > 0 ? "+" : MINUS) + formatUnits(Math.abs(n));
 }
 
+/** "unit" when the magnitude is exactly 1 (also −1 and +1), otherwise "units" (0, 0.5, 1.5, 2…). */
+export function unitWord(n: number): "unit" | "units" {
+  return Math.abs(n) === 1 ? "unit" : "units";
+}
+
+/** "1 unit", "1.5 units", "−1 unit". */
+export function formatUnitCount(n: number): string {
+  return `${formatUnits(n)} ${unitWord(n)}`;
+}
+
+/** "+1 unit", "−1 unit", "0 units". */
+export function formatSignedUnitCount(n: number): string {
+  return `${formatSignedUnits(n)} ${unitWord(n)}`;
+}
+
 export { MINUS };
