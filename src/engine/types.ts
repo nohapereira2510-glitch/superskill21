@@ -114,7 +114,10 @@ export interface RuleSet {
   readonly tableMax: number;
 }
 
-/** 6 decks, S17, 3:2, DAS, late surrender, peek, 75% penetration. */
+/**
+ * 6 decks, S17, 3:2, DAS, late surrender, peek, insurance offered, 75% penetration (Lou).
+ * tableMax 500 (not Lou's 100) per Vera's first-draft decision, so Martingale has room (poc-brief).
+ */
 export const DEFAULT_RULES: RuleSet = Object.freeze({
   decks: 6,
   penetration: 0.75,
@@ -129,7 +132,7 @@ export const DEFAULT_RULES: RuleSet = Object.freeze({
   dealerPeeks: true,
   insurance: true,
   tableMin: 1,
-  tableMax: 100,
+  tableMax: 500,
 });
 
 /** Bumped by Kai whenever engine behavior changes. Recorded in every SimResult. */
