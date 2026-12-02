@@ -332,6 +332,7 @@ This replaces the current placeholder entirely. Note that the dark variant chang
   --z-table: 0;
   --z-toolbar: 10;
   --z-dock: 20;
+  --z-flight: 25;     /* flying chips and cards: above the dock, below the header */
   --z-header: 30;
   --z-toast: 40;
   --z-overlay: 50;
