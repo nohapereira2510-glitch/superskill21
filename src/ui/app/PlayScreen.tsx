@@ -259,13 +259,13 @@ export function PlayScreen() {
   const lastNet = state?.phase === "roundOver" && state.lastRound ? state.lastRound.net : null;
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col items-center px-4 pt-4 md:px-8">
+    <div className="mx-auto flex w-full max-w-4xl flex-col items-center px-4 pt-4 max-md:pb-20 md:px-8">
       {/* Toolbar */}
       <div className="flex w-full flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="flex items-start justify-between gap-4 md:block">
           <div>
-            <p className="text-xs font-medium tracking-label text-fg-secondary uppercase">Practice bankroll</p>
-            <p className="text-lg font-semibold text-fg" data-testid="bankroll">
+            <p className="text-xs font-medium whitespace-nowrap tracking-label text-fg-secondary uppercase">Practice bankroll</p>
+            <p className="text-lg font-semibold whitespace-nowrap text-fg" data-testid="bankroll">
               <CountUp value={bankroll} format={fmtBankroll} duration={0.3} />
               {lastNet !== null && display?.roundNet !== null && (
                 <span className="ml-2 text-sm font-normal tabular-nums text-fg-secondary">{formatSignedUnits(lastNet)}</span>
@@ -327,7 +327,7 @@ export function PlayScreen() {
         <HandView label="Dealer" cards={dealerCards} total={dealerTotal} useImages={useImages} instant={display?.instant ?? true} placeholder />
 
         {/* Status line / round summary */}
-        <div className="my-4 flex min-h-8 items-center justify-center md:my-6">
+        <div className="my-4 flex min-h-8 items-center justify-center">
           {display?.roundNet !== null && display?.roundNet !== undefined ? (
             <motion.div
               ref={summaryRef}
@@ -386,7 +386,7 @@ export function PlayScreen() {
       )}
 
       {/* Dock: inline on desktop, inside the shared bottom dock on mobile */}
-      <div className="sticky bottom-4 z-(--z-dock) mt-6 w-full max-md:static max-md:mt-4">
+      <div className="z-(--z-dock) mt-6 w-full max-md:mt-4 md:[@media(max-height:820px)]:sticky md:[@media(max-height:820px)]:bottom-4">
         {isMobile && dockSlot ? createPortal(dock, dockSlot) : dock}
       </div>
       <div className="mt-3 w-full">

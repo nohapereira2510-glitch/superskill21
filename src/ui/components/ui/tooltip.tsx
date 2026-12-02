@@ -8,7 +8,7 @@ export interface TooltipProps {
   content: ReactNode;
   children: ReactNode;
   side?: "top" | "bottom" | "left" | "right";
-  open?: boolean;
+  open?: boolean | undefined;
   className?: string;
 }
 

@@ -1,10 +1,18 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Play blackjack and simulate strategies. Education and strategy testing only, no real money." />
+    <meta name="color-scheme" content="dark light" />
     <title>Blackjack Strategy Lab</title>
+    <script>
+      // Apply the saved theme before first paint (prefs.theme), and the low-power class (tokens.md).
+      try {
+        if (localStorage.getItem("prefs.theme") === "light") document.documentElement.classList.remove("dark");
+        if ((navigator.hardwareConcurrency || 8) <= 4) document.documentElement.classList.add("reduce-effects");
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -1,4 +1,4 @@
-import { useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { useMemo } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { SimResult } from "@/engine/types";
@@ -33,7 +33,13 @@ export function BankrollChart({ result, colorIndex }: { result: SimResult; color
   );
   const color = seriesColor(colorIndex);
   return (
-    <div className="h-64 w-full md:h-96" data-testid="bankroll-chart">
+    <motion.div
+      className="h-64 w-full md:h-96"
+      data-testid="bankroll-chart"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: reduce ? 0.15 : 0.4, delay: reduce ? 0 : 0.2 }}
+    >
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} margin={{ top: 8, right: 16, bottom: 4, left: 4 }}>
           <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
@@ -62,14 +68,11 @@ export function BankrollChart({ result, colorIndex }: { result: SimResult; color
             strokeLinecap="round"
             strokeLinejoin="round"
             dot={false}
-            isAnimationActive={!reduce}
-            animationDuration={700}
-            animationBegin={200}
-            animationEasing="ease-in-out"
+            isAnimationActive={false}
             name="Bankroll"
           />
         </ComposedChart>
       </ResponsiveContainer>
-    </div>
+    </motion.div>
   );
 }

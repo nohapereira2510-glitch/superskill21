@@ -1,4 +1,3 @@
-import { useReducedMotion } from "motion/react";
 import { CartesianGrid, ErrorBar, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
 import { formatSigned } from "@/ui/lib/format";
 import { axisTick, ChartTooltipBox, seriesColor } from "./ChartTooltip";
@@ -18,14 +17,13 @@ const SHAPES = ["circle", "diamond", "square", "triangle", "cross", "star"] as c
  * a zero line labelled "break even", and an axis that always includes 0 (symmetric).
  */
 export function EvCompareChart({ rows, unit }: { rows: readonly CompareRow[]; unit: string }) {
-  const reduce = useReducedMotion();
   const extent = Math.max(0.01, ...rows.map((r) => Math.abs(r.value) + r.err)) * 1.15;
   const height = 56 + rows.length * 44;
   return (
     <div className="w-full" data-testid="compare-chart">
       <div style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
-        <ScatterChart margin={{ top: 8, right: 24, bottom: 8, left: 8 }}>
+        <ScatterChart margin={{ top: 24, right: 24, bottom: 8, left: 8 }}>
           <CartesianGrid horizontal={false} stroke="var(--chart-grid)" />
           <XAxis
             type="number"
@@ -68,11 +66,10 @@ export function EvCompareChart({ rows, unit }: { rows: readonly CompareRow[]; un
               key={r.id}
               data={[{ ...r, y: i }]}
               fill={seriesColor(r.colorIndex)}
-              shape={SHAPES[r.colorIndex % SHAPES.length]}
-              isAnimationActive={!reduce}
-              animationDuration={200}
+              shape={SHAPES[r.colorIndex % SHAPES.length] ?? "circle"}
+              isAnimationActive={false}
             >
-              <ErrorBar dataKey="err" direction="x" width={8} strokeWidth={2} stroke={seriesColor(r.colorIndex)} />
+              <ErrorBar dataKey="err" direction="x" width={8} strokeWidth={2} isAnimationActive={false} stroke={seriesColor(r.colorIndex)} />
             </Scatter>
           ))}
         </ScatterChart>

@@ -57,7 +57,8 @@ export function headline(r: SimResult): string {
 export function significance(r: SimResult): string {
   const e = r.evPer100;
   const d = ev100Decimals(e);
-  switch (verdict(e)) {
+  const v = verdict(e);
+  switch (v) {
     case "loses":
       return `Loses about ${formatNumber(Math.abs(e.value), d)} units per 100 hands (±${formatNumber(half(e), d)}). Negative means you lose on average.`;
     case "gains":
@@ -68,7 +69,7 @@ export function significance(r: SimResult): string {
       return `Not enough hands to tell whether this wins or loses: somewhere between ${formatSigned(e.ci95[0], d)} and ${formatSigned(e.ci95[1], d)} units per 100 hands. About ${needed} hands are needed to tell.`;
     }
     default: {
-      const never: never = verdict(e);
+      const never: never = v;
       return never;
     }
   }

@@ -198,8 +198,8 @@ export function PlaySessionProvider({ children }: { children: ReactNode }) {
       }
       const items: QueueItem[] = events.map((event, i) => {
         counter.observe(event, remaining[i]!);
-        if (event.type === "cardDealt") preloadCardImage(event.card.image);
-        if (event.type === "holeCardRevealed") preloadCardImage(event.card.image);
+        // Only the online deck renders API images; the offline deck never touches the network.
+        if (s.shoe.source === "api" && (event.type === "cardDealt" || event.type === "holeCardRevealed")) preloadCardImage(event.card.image);
         return { event, count: counter.state() };
       });
       if (events.some((e) => e.type === "roundStarted")) {
