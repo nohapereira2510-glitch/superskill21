@@ -1,7 +1,7 @@
 /** Public engine API. The UI imports from here and from "@/engine/types". */
 export * from "./types";
 export { createGame } from "./game";
-export { initialState } from "./state";
+export { initialState, shuffleDue } from "./state";
 export { step } from "./step";
 export { legalActions, handLegalActions, ACTION_ORDER } from "./legal";
 export { scoreHand } from "./score";
